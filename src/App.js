@@ -3,18 +3,26 @@ import axios from 'axios';
 import useTypingEffect from './useTypingEffect';
 import './App.css';
 
+// Create axios instance with baseURL
+const api = axios.create({
+  baseURL: 'http://localhost:5000',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
 function App() {
   const [expenses, setExpenses] = useState([]);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [editingId, setEditingId] = useState(null);
 
   // Fetch all expenses
   const fetchExpenses = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/expenses');
+      const response = await api.get('/api/expenses');
       setExpenses(response.data);
     } catch (error) {
       console.error('Error fetching expenses:', error);
@@ -25,16 +33,29 @@ function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    const expenseData = { title, amount: parseFloat(amount), category, date };
+    // Validate form data
+    if (!title || !amount || !category || !date) {
+      console.error('Please fill in all fields');
+      return;
+    }
+    
+    const expenseData = { 
+      title, 
+      amount: parseFloat(amount), 
+      category, 
+      date 
+    };
     
     try {
       if (editingId) {
         // Update existing expense
-        await axios.put(`http://localhost:5000/api/expenses/${editingId}`, expenseData);
+        const response = await api.put(`/api/expenses/${editingId}`, expenseData);
+        console.log('Expense updated:', response.data);
         setEditingId(null);
       } else {
         // Add new expense
-        await axios.post('http://localhost:5000/api/expenses', expenseData);
+        const response = await api.post('/api/expenses', expenseData);
+        console.log('Expense created:', response.data);
       }
       
       // Reset form
@@ -46,7 +67,7 @@ function App() {
       // Refresh expenses list
       fetchExpenses();
     } catch (error) {
-      console.error('Error saving expense:', error);
+      console.error('Error saving expense:', error.response?.data || error.message);
     }
   };
 
@@ -55,14 +76,16 @@ function App() {
     setTitle(expense.title);
     setAmount(expense.amount);
     setCategory(expense.category);
-    setDate(new Date(expense.date).toISOString().split('T')[0]);
+    // Format date for input field
+    const formattedDate = new Date(expense.date).toISOString().split('T')[0];
+    setDate(formattedDate);
     setEditingId(expense._id);
   };
 
   // Delete expense
   const handleDelete = async (id) => {
     try {
-      await axios.delete(`http://localhost:5000/api/expenses/${id}`);
+      await api.delete(`/api/expenses/${id}`);
       fetchExpenses();
     } catch (error) {
       console.error('Error deleting expense:', error);
